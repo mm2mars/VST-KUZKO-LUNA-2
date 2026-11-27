@@ -1,0 +1,42 @@
+name: Build Kuzko Luna
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  dsp-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compiler et lancer les tests DSP
+        run: |
+          g++ -std=c++17 -O2 -Wall -ISource tests/dsp_tests.cpp -o dsp_tests
+          ./dsp_tests
+
+  build-vst3:
+    needs: dsp-tests
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache JUCE
+        uses: actions/cache@v4
+        with:
+          path: build/_deps
+          key: juce-8.0.6-${{ runner.os }}
+
+      - name: Configurer (Visual Studio 2022)
+        run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+
+      - name: Compiler (Release)
+        run: cmake --build build --config Release --parallel
+
+      - name: Publier le VST3
+        uses: actions/upload-artifact@v4
+        with:
+          name: KuzkoLuna-VST3
+          path: build/KuzkoLuna_artefacts/Release/VST3/
+          if-no-files-found: error
